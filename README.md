@@ -107,7 +107,7 @@ formengine export         # docs/data.json for the demo
 from formengine import Engine, load, load_fixtures
 
 engine = Engine()
-decisions = engine.run(load())                       # walk forward through every played match
+decisions = engine.run(load())  # walk forward through every played match
 for d in engine.decide(load_fixtures(after=engine.last_date)):
     print(d.pick.match.home, d.pick.match.away, d.pick.bet, d.pick.odds, d.kept, d.dropped_by)
 ```
