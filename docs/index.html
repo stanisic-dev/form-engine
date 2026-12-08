@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>form-engine — league tables, form scores and a self-learning pick filter</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Standings, a home/away form score, rule-based football picks and a filter that learns which segments lose, measured walk-forward on four seasons of public data.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f6f8fa;
+    --accent: #0969da; --good: #1a7f37; --bad: #cf222e; --warn: #9a6700; --violet: #8250df;
+  }
+  :root[data-theme="dark"] { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #30363d; --soft: #151b23; --accent: #4493f8; --good: #3fb950; --bad: #f85149; --warn: #d29922; --violet: #ab7df8; }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 34px 0 6px; }
+  p.lead, p.sub { color: var(--muted); margin: 0 0 16px; max-width: 840px; }
+  a { color: var(--accent); }
+  .top { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; justify-content: space-between; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  select, button { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }
+  button { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button svg { width: 16px; height: 16px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; background: var(--soft); padding: 14px; min-width: 0; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th, td { padding: 6px 7px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  th.l, td.l { text-align: left; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--sel, var(--accent)); }
+  .bar { display: inline-block; width: 40px; height: 6px; border-radius: 3px; background: var(--line); vertical-align: middle; margin-left: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--violet)); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--line); white-space: nowrap; }
+  .tag svg { width: 12px; height: 12px; }
+  .tag.strong { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+  .tag.risky { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+  .tag.won { color: var(--good); } .tag.lost { color: var(--bad); }
+  .tag.drop { color: var(--muted); }
+  svg.chart { display: block; width: 100%; height: auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .ticket { display: grid; gap: 8px; }
+  .leg { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .leg.off { opacity: .62; }
+  .leg .when { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .leg .m { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .leg .bet { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  .leg .why { grid-column: 2 / 4; font-size: 13px; color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .stat { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--bg); }
+  .stat h3 { margin: 0 0 6px; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .stat h3 svg { width: 16px; height: 16px; color: var(--accent); }
+  .stat .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat .small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+  footer { margin-top: 36px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 920px) { .grid2 { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { main { padding: 22px 12px 40px; } h1 { font-size: 23px; } .stats { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>form-engine</h1>
+    </div>
+    <button id="theme" type="button" aria-label="Toggle theme"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm0 1.5v11a5.5 5.5 0 0 1 0-11z"/></svg><span>Theme</span></button>
+  </div>
+  <p class="lead">League tables from results, a 0–100 form score that moves after every game, rule-based picks with an opponent
+  filter and a price cap, and a filter that learns which kinds of picks lose. Ten European leagues, four seasons of
+  <a href="https://www.football-data.co.uk/">football-data.co.uk</a> data. Everything below was computed by the
+  <a href="https://github.com/stanisic-dev/form-engine">Python library</a> (<code>formengine export</code>); this page only draws it.
+  <span id="through"></span></p>
+
+  <h2>League table and form</h2>
+  <div class="controls">
+    <label>League <select id="league"></select></label>
+    <label>Season <select id="season"></select></label>
+  </div>
+  <div class="grid2">
+    <div class="card scroll"><table id="table"></table></div>
+    <div class="card">
+      <svg class="chart" id="formchart" viewBox="0 0 520 300" role="img" aria-label="Form score by game"></svg>
+      <div class="legend" id="formlegend"></div>
+      <p class="note">Form score after each game: start 50, home win +4, home draw −2, home loss −9, away win +6, away draw +1, away loss −6, kept within 0–100. Click teams in the table to compare. H / A next to the status: strong at home / away.</p>
+    </div>
+  </div>
+
+  <h2 id="tickettitle">Ticket</h2>
+  <p class="sub" id="ticketsub"></p>
+  <div class="ticket" id="ticket"></div>
+
+  <h2>Measured result</h2>
+  <p class="sub" id="measuredsub"></p>
+  <div class="stats" id="stats"></div>
+
+  <h2>What the filter does over time</h2>
+  <p class="sub">Cumulative hit rate minus cumulative break-even (the average of 1 / price), month by month. Above zero, the picks win more often than their prices need; below zero, they do not. The filter decides each day using only picks settled before that day.</p>
+  <div class="card">
+    <svg class="chart" id="wfchart" viewBox="0 0 1000 300" role="img" aria-label="Walk-forward hit rate against break-even"></svg>
+    <div class="legend"><span><i style="background:var(--muted)"></i>all picks</span><span><i style="background:var(--accent)"></i>kept by the filter</span><span><i style="background:var(--violet)"></i>monthly picks (bars, right axis)</span></div>
+  </div>
+
+  <h2>What the filter has learned so far</h2>
+  <p class="sub">Each segment's hit rate against its own break-even, the shrunk estimate (pulled towards the overall rate by 20 pseudo-picks) and the posterior probability that it really is below break-even. A segment with at least 40 picks and P ≥ 0.90 is dropped.</p>
+  <div class="card scroll"><table id="segments"></table></div>
+
+  <footer>Prices are the pre-match market average from football-data.co.uk. Double-chance prices are built from the 1X2 prices, because the source has no double-chance market. Measured on past data, single picks, flat stakes. This is a research tool, not betting advice.</footer>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+root.dataset.theme = localStorage.getItem("fe-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+$("theme").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; localStorage.setItem("fe-theme", root.dataset.theme); drawForm(); drawWF(); };
+
+const data = await (await fetch("data.json")).json();
+const pct = (x, d = 1) => `${(x * 100).toFixed(d)}%`;
+const spct = (x, d = 1) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`;
+const fmtDate = (s) => new Date(s + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+const ICON = {
+  check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>',
+  cross: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  shield: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.5 13 3.5v4c0 3.2-2.2 5.6-5 7-2.8-1.4-5-3.8-5-7v-4z"/></svg>',
+  warn: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2 15 14H1z"/><path d="M8 6.5v3.5M8 12v.5"/></svg>',
+  clock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>',
+  filter: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5v-6z"/></svg>',
+  list: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 4h9M5 8h9M5 12h9M2 4h.5M2 8h.5M2 12h.5"/></svg>',
+  ticket: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4.5h12v2a1.5 1.5 0 0 0 0 3v2H2v-2a1.5 1.5 0 0 0 0-3z"/></svg>',
+  minus: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10"/></svg>',
+};
+
+$("through").textContent = `Data through ${fmtDate(data.data_through)}.`;
+
+// ── league table ────────────────────────────────────────────
+const keys = Object.keys(data.tables);
+const leagues = [...new Set(keys.map((k) => k.split("_")[0]))];
+const seasons = [...new Set(keys.map((k) => k.split("_")[1]))].sort().reverse();
+$("league").innerHTML = leagues.map((l) => `<option value="${l}">${esc(data.leagues[l].name)}</option>`).join("");
+$("season").innerHTML = seasons.map((s) => `<option value="${s}">20${s.slice(0, 2)}/${s.slice(2)}${s === data.seasons.at(-1) ? " (running)" : ""}</option>`).join("");
+const COLORS = ["--accent", "--violet", "--good", "--warn", "--bad"];
+let selected = [];
+
+function current() { return data.tables[`${$("league").value}_${$("season").value}`]; }
+
+function drawTable() {
+  const t = current();
+  if (!t) { $("table").innerHTML = "<tr><td>No data</td></tr>"; return; }
+  if (!selected.length || !selected.every((s) => t.rows.some((r) => r.team === s))) {
+    selected = [...t.rows].sort((a, b) => b.form - a.form).slice(0, 3).map((r) => r.team);
+  }
+  const rec = (x) => `${x[0]}-${x[1]}-${x[2]}`;
+  $("table").innerHTML = `<thead><tr><th>#</th><th class="l">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Goals</th><th>Pts</th><th>Home</th><th>Away</th><th>Form</th><th class="l">Status</th></tr></thead><tbody>${t.rows.map((r) => {
+    const si = selected.indexOf(r.team);
+    const tags = [r.status ? `<span class="tag ${r.status}">${r.status === "strong" ? ICON.shield : ICON.warn}${r.status}</span>` : "", r.home_strong ? '<span class="tag" title="strong at home">H</span>' : "", r.away_strong ? '<span class="tag" title="strong away">A</span>' : ""].join(" ");
+    return `<tr data-team="${esc(r.team)}" class="${si >= 0 ? "sel" : ""}" style="${si >= 0 ? `--sel:var(${COLORS[si % COLORS.length]})` : ""}"><td>${r.pos}</td><td class="l">${esc(r.team)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf}:${r.ga}</td><td><b>${r.pts}</b></td><td>${rec(r.home)}</td><td>${rec(r.away)}</td><td>${r.form.toFixed(0)}<span class="bar"><i style="width:${r.form}%"></i></span></td><td class="l">${tags}</td></tr>`;
+  }).join("")}</tbody>`;
+  $("table").querySelectorAll("tbody tr").forEach((tr) => tr.onclick = () => {
+    const team = tr.dataset.team;
+    selected = selected.includes(team) ? selected.filter((s) => s !== team) : [...selected, team].slice(-5);
+    drawTable(); drawForm();
+  });
+}
+
+function drawForm() {
+  const key = `${$("league").value}_${$("season").value}`;
+  const series = data.form[key] || {};
+  const W = 520, H = 300, L = 36, R = 10, T = 12, B = 28;
+  const n = Math.max(1, ...selected.map((s) => (series[s] || []).length));
+  const x = (i) => L + (i / Math.max(1, n - 1)) * (W - L - R);
+  const y = (v) => T + (1 - v / 100) * (H - T - B);
+  let s = "";
+  for (const v of [0, 25, 50, 75, 100]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--line")}" ${v === 50 ? 'stroke-dasharray="4 4"' : ""}/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">${v}</text>`;
+  s += `<text x="${(W + L) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${css("--muted")}">game number</text>`;
+  selected.forEach((team, k) => {
+    const pts = series[team] || [];
+    if (!pts.length) return;
+    const col = css(COLORS[k % COLORS.length]);
+    s += `<polyline fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" points="${pts.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ")}"/>`;
+    const last = pts.at(-1);
+    s += `<circle cx="${x(pts.length - 1)}" cy="${y(last[1])}" r="3.5" fill="${col}"/>`;
+  });
+  $("formchart").innerHTML = s;
+  $("formlegend").innerHTML = selected.map((t, k) => `<span><i style="background:var(${COLORS[k % COLORS.length]})"></i>${esc(t)}</span>`).join("");
+}
+
+$("league").onchange = () => { selected = []; drawTable(); drawForm(); };
+$("season").onchange = () => { selected = []; drawTable(); drawForm(); };
+$("league").value = "E0";
+drawTable(); drawForm();
+
+// ── ticket ─────────────────────────────────────────────────
+const tk = data.ticket;
+$("tickettitle").textContent = tk.kind === "next" ? "Next ticket" : "Latest ticket";
+$("ticketsub").textContent = tk.kind === "next"
+  ? `Fixtures from ${fmtDate(tk.from)} to ${fmtDate(tk.to)}, picked from the tables as they stand now. Picks the filter would drop are shown faded with the segment that dropped them.`
+  : `No upcoming fixtures were published when this page was built, so this is the last round in the data (${fmtDate(tk.from)} – ${fmtDate(tk.to)}), as the engine picked it the day before each match, with the results.`;
+const order = [...tk.picks].sort((a, b) => (b.on_ticket - a.on_ticket) || (b.kept - a.kept) || a.date.localeCompare(b.date));
+$("ticket").innerHTML = order.length ? order.map((p) => {
+  const res = p.won === null ? `<span class="tag">${ICON.clock}open</span>` : p.won ? `<span class="tag won">${ICON.check}won ${p.score}</span>` : `<span class="tag lost">${ICON.cross}lost ${p.score}</span>`;
+  const state = p.on_ticket ? `<span class="tag strong">${ICON.ticket}on ticket</span>` : p.kept ? `<span class="tag">${ICON.list}kept</span>` : `<span class="tag drop">${ICON.filter}dropped: ${esc(p.dropped_by.join(", "))}</span>`;
+  return `<div class="leg ${p.kept ? "" : "off"}"><span class="when">${fmtDate(p.date)} · ${esc(data.leagues[p.league].name)}</span><span class="m">${esc(p.home)} – ${esc(p.away)}</span><span class="bet">${p.bet} @ ${p.odds.toFixed(2)}</span><span class="why">${esc(p.team)}: ${esc(p.reason)}, form ${p.form.toFixed(0)} &nbsp;${state} ${res}</span></div>`;
+}).join("") : '<p class="note">No fixture passed the rules.</p>';
+
+// ── measured ───────────────────────────────────────────────
+const S = data.summary;
+$("measuredsub").textContent = `Measured walk-forward from ${fmtDate(data.first_pick)} to ${fmtDate(data.data_through)}. Single picks at the pre-match market-average price, flat one-unit stakes. Intervals are 95 %: Wilson for the hit rate, a bootstrap over whole match days for the return.`;
+const card = (title, icon, s) => `<div class="stat"><h3>${icon}${title}</h3><div class="big">${pct(s.hit_rate)}</div><div class="small">hit rate, n = ${s.n.toLocaleString("en")}<br>95% CI ${pct(s.hit_low)} – ${pct(s.hit_high)}<br>break-even ${pct(s.break_even)}<br>return per pick <span class="${s.roi >= 0 ? "pos" : "neg"}">${spct(s.roi)}</span> [${spct(s.roi_low)}, ${spct(s.roi_high)}]</div></div>`;
+$("stats").innerHTML = card("All picks", ICON.list, S.all) + card("Kept by the filter", ICON.filter, S.kept) + card("Dropped by the filter", ICON.minus, S.dropped) + card("Ticket legs", ICON.ticket, S.ticket);
+
+// ── walk-forward chart ─────────────────────────────────────
+function drawWF() {
+  const W = 1000, H = 300, L = 48, R = 48, T = 14, B = 34;
+  const m = data.months;
+  const cum = (key) => { let n = 0, w = 0, be = 0; return m.map((r) => { n += r[key].n; w += r[key].wins; be += r[key].be; return n ? (w - be) / n : 0; }); };
+  const all = cum("all"), kept = cum("kept");
+  const lim = Math.max(0.04, ...all.map(Math.abs), ...kept.map(Math.abs));
+  const x = (i) => L + (i / Math.max(1, m.length - 1)) * (W - L - R);
+  const y = (v) => T + (1 - (v + lim) / (2 * lim)) * (H - T - B);
+  const maxN = Math.max(...m.map((r) => r.all.n));
+  const yb = (v) => H - B - (v / maxN) * (H - T - B) * 0.35;
+  let s = "";
+  m.forEach((r, i) => { s += `<rect x="${x(i) - 5}" y="${yb(r.all.n)}" width="10" height="${H - B - yb(r.all.n)}" fill="${css("--violet")}" opacity=".22"/>`; });
+  for (const v of [-lim, -lim / 2, 0, lim / 2, lim]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--line")}" ${v === 0 ? 'stroke-width="1.6"' : ""}/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">${v === 0 ? "0" : (v > 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1)} pp</text>`;
+  s += `<text x="${W - R + 6}" y="${yb(maxN) + 4}" font-size="11" fill="${css("--muted")}">${maxN}</text>`;
+  m.forEach((r, i) => { if (i % 6 === 0) s += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${r.month}</text>`; });
+  const line = (arr, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" points="${arr.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
+  s += line(all, css("--muted"), 2) + line(kept, css("--accent"), 2.6);
+  s += `<text x="${L + 6}" y="${y(0) - 6}" font-size="11" fill="${css("--muted")}">break-even</text>`;
+  $("wfchart").innerHTML = s;
+}
+drawWF();
+
+// ── segments ───────────────────────────────────────────────
+$("segments").innerHTML = `<thead><tr><th class="l">Segment</th><th>Picks</th><th>Hit rate</th><th>Shrunk</th><th>Break-even</th><th>P(below)</th><th class="l">State</th></tr></thead><tbody>${data.segments.map((s) => `<tr><td class="l">${esc(s.feature)}: ${esc(s.value)}</td><td>${s.n}</td><td>${pct(s.hit_rate)}</td><td>${pct(s.shrunk_hit_rate)}</td><td>${pct(s.break_even)}</td><td>${s.p_below.toFixed(2)}</td><td class="l">${s.dropped ? `<span class="tag lost">${ICON.cross}dropped</span>` : `<span class="tag won">${ICON.check}kept</span>`}</td></tr>`).join("")}</tbody>`;
+</script>
+</body>
+</html>

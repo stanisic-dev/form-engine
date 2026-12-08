@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "form-engine"
+version = "0.1.0"
+description = "League tables, a home/away form score, rule-based football picks and a self-learning segment filter, evaluated walk-forward on public data."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Stanišić (stanisic-dev)" }]
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "pandas>=2.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5"]
+
+[project.scripts]
+formengine = "formengine.cli:main"
+
+[tool.setuptools]
+packages = ["formengine"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "SIM"]
+# the formatter wraps code at 120; a few long f-strings and test tables stay on one line
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
