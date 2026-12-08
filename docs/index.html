@@ -123,7 +123,8 @@
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
-root.dataset.theme = localStorage.getItem("fe-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+const hashTheme = (location.hash.match(/theme=(dark|light)/) || [])[1]; // set when the demo is embedded
+root.dataset.theme = hashTheme || localStorage.getItem("fe-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 $("theme").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; localStorage.setItem("fe-theme", root.dataset.theme); drawForm(); drawWF(); };
 
 const data = await (await fetch("data.json")).json();
