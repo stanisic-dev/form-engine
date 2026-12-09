@@ -67,7 +67,8 @@
   .pos { color: var(--good); } .neg { color: var(--bad); }
   footer { margin-top: 36px; color: var(--muted); font-size: 13px; }
   @media (max-width: 920px) { .grid2 { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 520px) { main { padding: 22px 12px 40px; } h1 { font-size: 23px; } .stats { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { main { padding: 22px 12px 40px; } h1 { font-size: 23px; } .stats { grid-template-columns: 1fr; } .leg { grid-template-columns: minmax(0, 1fr) auto; } .leg .when, .leg .why { grid-column: 1 / -1; } }
+  .tag.drop { white-space: normal; max-width: 100%; }
 </style>
 </head>
 <body>
