@@ -161,14 +161,12 @@ flowchart LR
   WF["walkforward.py"] -.-> L
 ```
 
-
 ## Tech stack
 
 - Python 3.11+
 - NumPy, SciPy, pandas
 - pytest + pytest-cov + ruff
 - GitHub Actions, GitHub Pages demo
-
 
 ## Project structure
 
@@ -188,7 +186,6 @@ tests/test_core.py
 tests/test_learning.py
 docs/            the browser demo, served by GitHub Pages
 ```
-
 
 ## Testing
 
