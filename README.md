@@ -1,6 +1,25 @@
+<!-- form-engine · README styled per stanisic-dev README-STYLE.md -->
+<p align="center">
+  <a href="https://stanisic-dev.github.io/form-engine/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/media/banner-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="docs/media/banner-light.png">
+      <img alt="form-engine — Team form + a self-learning pick filter" src="docs/media/banner-dark.png" width="100%">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/stanisic-dev/form-engine/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stanisic-dev/form-engine/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square"></a>
+  <a href="https://github.com/stanisic-dev/form-engine/commits/main"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0-ff8a3d?style=flat-square"></a>
+  <a href="https://github.com/stanisic-dev/form-engine"><img alt="Python" src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="https://stanisic-dev.github.io/form-engine/"><img alt="Live demo" src="https://img.shields.io/badge/demo-live-ff5a1f?style=flat-square&logo=googlechrome&logoColor=white"></a>
+</p>
+
 # form-engine
 
-[![CI](https://github.com/stanisic-dev/form-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/stanisic-dev/form-engine/actions/workflows/ci.yml)
+**Team form + a self-learning pick filter**
 
 The rule engine behind a football picks product, rebuilt as a small Python library: league tables from results
 with home and away records kept apart, a 0–100 form score that moves after every game, strong / risky team
@@ -8,7 +27,11 @@ classification, an opponent filter, a double-chance switch, a price cap, and a s
 kinds of picks that keep losing. Everything is replayed walk-forward on four seasons of public data, and the
 measured result is in this README.
 
-**Live demo:** https://stanisic-dev.github.io/form-engine/ — league tables, form charts, the latest ticket and the
+<p align="center">
+  <a href="https://stanisic-dev.github.io/form-engine/"><img alt="Open the live demo" src="https://img.shields.io/badge/%E2%96%B6%20%20Live%20demo-stanisic--dev.github.io%2Fform--engine-ff5a1f?style=for-the-badge"></a>
+</p>
+
+League tables, form charts, the latest ticket and the
 walk-forward chart, computed by this library.
 
 ![demo](docs/demo.png)
@@ -122,6 +145,59 @@ in `data/raw/`. The upcoming fixtures come from its `fixtures.csv`, which is pub
 when it has none, the demo shows the last round in the data with results. `tests/data/` holds 40 rows of one season
 and a few fixtures, enough to test the reader on the real format.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  R["Results"] --> T["table.py<br/>total · home · away"]
+  R --> F["form.py<br/>0–100 form score"]
+  T --> P["picks.py<br/>rules + reasons for every skip"]
+  F --> P
+  X["Fixture + price"] --> P
+  P --> L["learner.py<br/>segment filter"]
+  L --> TK["Ticket"]
+  TK --> S["Settled results"]
+  S --> L
+  WF["walkforward.py"] -.-> L
+```
+
+
+## Tech stack
+
+- Python 3.11+
+- NumPy, SciPy, pandas
+- pytest + pytest-cov + ruff
+- GitHub Actions, GitHub Pages demo
+
+
+## Project structure
+
+```text
+formengine/__init__.py
+formengine/cli.py
+formengine/data.py
+formengine/form.py
+formengine/learner.py
+formengine/picks.py
+formengine/stats.py
+formengine/table.py
+formengine/walkforward.py
+pyproject.toml
+tests/conftest.py
+tests/test_core.py
+tests/test_learning.py
+docs/            the browser demo, served by GitHub Pages
+```
+
+
+## Testing
+
+16 pytest tests for the table, the form score, every pick rule and the learning filter, plus a walk-forward check that the filter only learns from settled games.
+
+```bash
+pytest
+```
+
 ## Limits
 
 - Double-chance prices are built from the 1X2 prices (`1 / (1/a + 1/b)`), because the source has no double-chance
@@ -134,6 +210,17 @@ The sibling projects [fair-odds](https://github.com/stanisic-dev/fair-odds) (mar
 [market-calibration](https://github.com/stanisic-dev/market-calibration) (can a model beat the closing price?) come
 from the same product.
 
+## Contributing
+
+Issues and pull requests are welcome. Please keep changes small and run the tests before opening a PR; a bug report with a failing input is the most useful thing you can send me.
+
 ## License
 
 MIT
+
+---
+
+<p align="center">
+  <a href="https://github.com/stanisic-dev"><img alt="stanisic-dev" src="docs/media/banner-mark.svg" width="28" height="28"></a><br>
+  <sub>Part of the <a href="https://github.com/stanisic-dev"><b>stanisic-dev</b></a> portfolio · built by Stanišić in Belgrade · <a href="mailto:stanisic.dev@gmail.com">stanisic.dev@gmail.com</a></sub>
+</p>
